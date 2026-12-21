@@ -23,6 +23,10 @@ class ModelConfig:
   n_memory_slots: int = 0
   affect_dim: int = 0
   hook_layer: int = -1           # layer whose hidden states are returned, -1 = off
+  balance: str = "bias"          # "bias" (default) or "aux" (aux loss + router z-loss)
+  bias_rate: float = 1e-3
+  aux_coef: float = 1e-2
+  z_coef: float = 1e-3
 
   def __post_init__(self):
     assert self.n_heads * self.head_dim == self.d_model, "heads * head_dim must equal d_model"
