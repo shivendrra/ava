@@ -101,6 +101,16 @@ PRESETS = {
 def get_preset(name: str, **overrides) -> ModelConfig:
   return replace(PRESETS[name], **overrides)
 
+def dense_equivalent(cfg: ModelConfig, multiple: int = 8) -> ModelConfig:
+  """Same attention, depth and embeddings; every layer is one dense SwiGLU sized so active params match cfg."""
+  target = count_params(cfg)["active"]
+
+  # everything except the feed-forward width, which is the one unknown
+  fixed = count_params(replace(cfg, n_dense_layers=cfg.n_layers, dense_hidden=0))["active"]
+  per_unit = 3 * cfg.d_model * cfg.n_layers  # params added per unit of hidden width
+  h = round(((target - fixed) / per_unit) / multiple) * multiple
+  return replace(cfg, n_dense_layers=cfg.n_layers, dense_hidden=max(multiple, h))
+
 if __name__ == "__main__":
   for name in PRESETS:
     p = count_params(get_preset(name))

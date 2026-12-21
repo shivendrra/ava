@@ -1,5 +1,5 @@
 import argparse, dataclasses, os, torch
-from ava.config import TrainConfig, count_params, get_preset
+from ava.config import TrainConfig, count_params, dense_equivalent, get_preset
 from ava.model import AvaModel
 from ava.train import train
 
@@ -16,6 +16,7 @@ def main():
   ap.add_argument("--micro-batch", type=int, default=16)
   ap.add_argument("--seq-len", type=int, default=2048)
   ap.add_argument("--balance", default="bias", choices=["bias", "aux"])
+  ap.add_argument("--dense", action="store_true", help="train the equal-active-params dense baseline")
   ap.add_argument("--compile", action="store_true", help="needs triton, so Linux/GPU studio only")
   ap.add_argument("--peak-tflops", type=float, default=None, help="GPU bf16 peak, enables MFU logging")
   ap.add_argument("--est-tok-s", type=float, default=None, help="measured tokens/sec, enables a GPU-hours estimate")
@@ -28,9 +29,14 @@ def main():
     TrainConfig(), total_tokens=a.tokens, peak_lr=a.lr, batch_tokens=a.batch_tokens, micro_batch_seqs=a.micro_batch,
   )
   mcfg = get_preset(a.preset, balance=a.balance, max_seq_len=a.seq_len)
+  if a.dense:
+    mcfg = dense_equivalent(mcfg)
+    print(f"dense baseline: hidden {mcfg.dense_hidden}")
+  
   p = count_params(mcfg)
   print(f"params: active {p['active']:,}  total {p['total']:,}")
   print(f"steps: {tcfg.total_steps():,}  warmup: {tcfg.warmup_steps():,}  accum: {tcfg.accum_steps(a.seq_len)}")
+
   if a.est_tok_s:
     print(f"estimated GPU-hours: {a.tokens / a.est_tok_s / 3600:.1f}")
   if not a.yes and input("start? [y/N] ").strip().lower() != "y":
